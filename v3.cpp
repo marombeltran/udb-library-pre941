@@ -998,6 +998,104 @@ void reporteUsuariosConPrestamosActivos(
          << "Total de estudiantes con préstamos activos: " << cantidadUsuarios << '\n';
 }
 
+// Mostrar el submenú y ejecutar el reporte seleccionado.
+void mostrarReportes(
+    const string codigosLibro[],
+    const string titulosLibro[],
+    const string autoresLibro[],
+    const int aniosPublicacion[],
+    const string categoriasLibro[],
+    const int ejemplaresLibro[],
+    const int prestamosPorLibro[],
+    int cantidadLibros,
+    const string carnesEstudiante[],
+    const string nombresEstudiante[],
+    const string apellidosEstudiante[],
+    int cantidadEstudiantes,
+    const string carnesPrestamo[],
+    const string codigosPrestamo[],
+    int cantidadPrestamos
+) {
+    char opcionReporte;
+
+    do {
+        cout << "\n=== REPORTES ===\n"
+             << "1. Ver libros con cero existencias\n"
+             << "2. Ver libros más prestados\n"
+             << "3. Cantidad de libros por categoría\n"
+             << "4. Cantidad de estudiantes registrados\n"
+             << "5. Cantidad de usuarios con préstamos activos\n"
+             << "6. Consultar préstamos activos\n"
+             << "7. Regresar al menú principal\n";
+
+        opcionReporte = obtenerOpcion(leerTexto("Ingrese una opción: "));
+
+        if (entradaDisponible()) {
+            switch (opcionReporte) {
+                case '1':
+                    reporteLibrosSinExistencias(
+                        codigosLibro,
+                        titulosLibro,
+                        autoresLibro,
+                        aniosPublicacion,
+                        categoriasLibro,
+                        ejemplaresLibro,
+                        cantidadLibros
+                    );
+                    break;
+
+                case '2':
+                    reporteLibrosMasPrestados(
+                        codigosLibro,
+                        titulosLibro,
+                        prestamosPorLibro,
+                        cantidadLibros
+                    );
+                    break;
+
+                case '3':
+                    reporteLibrosPorCategoria(categoriasLibro, cantidadLibros);
+                    break;
+
+                case '4':
+                    reporteEstudiantesRegistrados(cantidadEstudiantes);
+                    break;
+
+                case '5':
+                    reporteUsuariosConPrestamosActivos(
+                        carnesEstudiante,
+                        cantidadEstudiantes,
+                        carnesPrestamo,
+                        cantidadPrestamos
+                    );
+                    break;
+
+                case '6':
+                    consultarPrestamos(
+                        codigosLibro,
+                        titulosLibro,
+                        cantidadLibros,
+                        carnesEstudiante,
+                        nombresEstudiante,
+                        apellidosEstudiante,
+                        cantidadEstudiantes,
+                        carnesPrestamo,
+                        codigosPrestamo,
+                        cantidadPrestamos
+                    );
+                    break;
+
+                case '7':
+                    break;
+
+                default:
+                    cout << "[Error]: elija una opción válida del 1 al 7.\n";
+                    break;
+            }
+        }
+    } while (opcionReporte != '7' && entradaDisponible());
+}
+
 // ============================================================
 // Menú y programa principal
 // ============================================================
@@ -1139,7 +1237,23 @@ int main() {
                     break;
 
                 case '8':
-                    cout << "Los reportes se implementarán más adelante.\n";
+                    mostrarReportes(
+                        codigosLibro,
+                        titulosLibro,
+                        autoresLibro,
+                        aniosPublicacion,
+                        categoriasLibro,
+                        ejemplaresLibro,
+                        prestamosPorLibro,
+                        cantidadLibros,
+                        carnesEstudiante,
+                        nombresEstudiante,
+                        apellidosEstudiante,
+                        cantidadEstudiantes,
+                        carnesPrestamo,
+                        codigosPrestamo,
+                        cantidadPrestamos
+                    );
                     break;
 
                 case '9':
