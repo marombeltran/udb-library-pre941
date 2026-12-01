@@ -291,7 +291,7 @@ void registrarLibro(
     int aniosPublicacion[],
     string categoriasLibro[],
     int ejemplaresLibro[],
-    int prestamosPorLibro[],
+    unsigned long long prestamosPorLibro[],
     int& cantidadLibros
 ) {
     if (cantidadLibros >= MAX_REGISTROS) {
@@ -714,7 +714,7 @@ void registrarPrestamo(
     const string titulosLibro[],
     const string autoresLibro[],
     int ejemplaresLibro[],
-    int prestamosPorLibro[],
+    unsigned long long prestamosPorLibro[],
     int cantidadLibros,
     const string carnesEstudiante[],
     const string nombresEstudiante[],
@@ -764,6 +764,8 @@ void registrarPrestamo(
                 cout << "[Error]: no es posible realizar el préstamo porque no hay ejemplares disponibles.\n";
             } else if (cantidadPrestamos >= MAX_REGISTROS) {
                 cout << "[Error]: no hay espacio para registrar más préstamos activos.\n";
+            } else if (prestamosPorLibro[indiceLibro] == numeric_limits<unsigned long long>::max()) {
+                cout << "[Error]: se alcanzó el máximo de préstamos acumulados para este libro.\n";
             } else if (leerConfirmacion("¿Confirmar el préstamo? (S/N): ")) {
                 agregarPrestamo(
                     carnesPrestamo,
@@ -896,7 +898,7 @@ void reporteLibrosSinExistencias(
 void reporteLibrosMasPrestados(
     const string codigosLibro[],
     const string titulosLibro[],
-    const int prestamosPorLibro[],
+    const unsigned long long prestamosPorLibro[],
     int cantidadLibros
 ) {
     int indicesLibros[MAX_REGISTROS];
@@ -1006,7 +1008,7 @@ void mostrarReportes(
     const int aniosPublicacion[],
     const string categoriasLibro[],
     const int ejemplaresLibro[],
-    const int prestamosPorLibro[],
+    const unsigned long long prestamosPorLibro[],
     int cantidadLibros,
     const string carnesEstudiante[],
     const string nombresEstudiante[],
@@ -1125,7 +1127,7 @@ int main() {
     int aniosPublicacion[MAX_REGISTROS];
     string categoriasLibro[MAX_REGISTROS];
     int ejemplaresLibro[MAX_REGISTROS];
-    int prestamosPorLibro[MAX_REGISTROS] = {0};
+    unsigned long long prestamosPorLibro[MAX_REGISTROS] = {0};
 
     string carnesEstudiante[MAX_REGISTROS];
     string nombresEstudiante[MAX_REGISTROS];
