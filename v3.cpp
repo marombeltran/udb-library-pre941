@@ -851,6 +851,154 @@ void devolverLibro(
 }
 
 // ============================================================
+// Reportes
+// ============================================================
+
+// Mostrar los libros que tienen cero ejemplares disponibles.
+void reporteLibrosSinExistencias(
+    const string codigosLibro[],
+    const string titulosLibro[],
+    const string autoresLibro[],
+    const int aniosPublicacion[],
+    const string categoriasLibro[],
+    const int ejemplaresLibro[],
+    int cantidadLibros
+) {
+    cout << "\n===== LIBROS SIN EXISTENCIAS =====\n";
+
+    if (cantidadLibros == 0) {
+        cout << "No hay libros registrados.\n";
+    } else {
+        bool hayLibrosSinExistencias = false;
+
+        for (int i = 0; i < cantidadLibros; i++) {
+            if (ejemplaresLibro[i] == 0) {
+                mostrarLibro(
+                    codigosLibro,
+                    titulosLibro,
+                    autoresLibro,
+                    aniosPublicacion,
+                    categoriasLibro,
+                    ejemplaresLibro,
+                    i
+                );
+                hayLibrosSinExistencias = true;
+            }
+        }
+
+        if (! hayLibrosSinExistencias) {
+            cout << "Todos los libros tienen ejemplares disponibles.\n";
+        }
+    }
+}
+
+// Ordenar los índices por préstamos acumulados y conservar el orden de registro en los empates.
+void reporteLibrosMasPrestados(
+    const string codigosLibro[],
+    const string titulosLibro[],
+    const int prestamosPorLibro[],
+    int cantidadLibros
+) {
+    int indicesLibros[MAX_REGISTROS];
+    int cantidadLibrosPrestados = 0;
+
+    for (int i = 0; i < cantidadLibros; i++) {
+        if (prestamosPorLibro[i] > 0) {
+            indicesLibros[cantidadLibrosPrestados] = i;
+            cantidadLibrosPrestados++;
+        }
+    }
+
+    // Ordenar por inserción usando los índices de los libros.
+    for (int i = 1; i < cantidadLibrosPrestados; i++) {
+        int indiceLibro = indicesLibros[i];
+        int posicion = i;
+
+        while (posicion > 0 &&
+               prestamosPorLibro[indicesLibros[posicion - 1]] < prestamosPorLibro[indiceLibro]) {
+            indicesLibros[posicion] = indicesLibros[posicion - 1];
+            posicion--;
+        }
+
+        indicesLibros[posicion] = indiceLibro;
+    }
+
+    cout << "\n===== LIBROS MÁS PRESTADOS =====\n";
+
+    if (cantidadLibrosPrestados == 0) {
+        cout << "No se han realizado préstamos.\n";
+    } else {
+        for (int i = 0; i < cantidadLibrosPrestados; i++) {
+            int indiceLibro = indicesLibros[i];
+
+            cout << "Código: " << codigosLibro[indiceLibro] << '\n'
+                 << "Título: " << titulosLibro[indiceLibro] << '\n'
+                 << "Préstamos acumulados: " << prestamosPorLibro[indiceLibro] << '\n'
+                 << "--------------------------------\n";
+        }
+    }
+}
+
+// Contar los títulos registrados en cada categoría y mostrar el total.
+void reporteLibrosPorCategoria(
+    const string categoriasLibro[],
+    int cantidadLibros
+) {
+    const int cantidadCategorias = 5;
+    const string categorias[cantidadCategorias] = {
+        "Literatura", "Ciencias", "Informática", "Sociales", "Otra"
+    };
+    int librosPorCategoria[cantidadCategorias] = {0};
+
+    for (int i = 0; i < cantidadLibros; i++) {
+        int posicion = buscarPosicion(categorias, cantidadCategorias, categoriasLibro[i]);
+
+        if (posicion != -1) {
+            librosPorCategoria[posicion]++;
+        }
+    }
+
+    cout << "\n===== LIBROS POR CATEGORÍA =====\n";
+
+    for (int i = 0; i < cantidadCategorias; i++) {
+        cout << categorias[i] << ": " << librosPorCategoria[i] << '\n';
+    }
+
+    cout << "Total de títulos registrados: " << cantidadLibros << '\n';
+}
+
+// Mostrar el total de estudiantes registrados.
+void reporteEstudiantesRegistrados(int cantidadEstudiantes) {
+    cout << "\n===== ESTUDIANTES REGISTRADOS =====\n"
+         << "Total de estudiantes registrados: " << cantidadEstudiantes << '\n';
+}
+
+// Contar una vez a cada estudiante que tenga algún préstamo activo.
+void reporteUsuariosConPrestamosActivos(
+    const string carnesEstudiante[],
+    int cantidadEstudiantes,
+    const string carnesPrestamo[],
+    int cantidadPrestamos
+) {
+    int cantidadUsuarios = 0;
+
+    for (int i = 0; i < cantidadEstudiantes; i++) {
+        int posicion = 0;
+
+        while (posicion < cantidadPrestamos && carnesEstudiante[i] != carnesPrestamo[posicion]) {
+            posicion++;
+        }
+
+        if (posicion < cantidadPrestamos) {
+            cantidadUsuarios++;
+        }
+    }
+
+    cout << "\n===== USUARIOS CON PRÉSTAMOS ACTIVOS =====\n"
+         << "Total de estudiantes con préstamos activos: " << cantidadUsuarios << '\n';
+}
+
+// ============================================================
 // Menú y programa principal
 // ============================================================
 
