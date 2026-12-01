@@ -291,6 +291,7 @@ void registrarLibro(
     int aniosPublicacion[],
     string categoriasLibro[],
     int ejemplaresLibro[],
+    int prestamosPorLibro[],
     int& cantidadLibros
 ) {
     if (cantidadLibros >= MAX_REGISTROS) {
@@ -326,6 +327,7 @@ void registrarLibro(
 
         // Solo se confirma el registro si se completaron todos los datos.
         if (entradaDisponible()) {
+            prestamosPorLibro[posicion] = 0;
             cantidadLibros++;
             cout << "\n¡Libro registrado correctamente!\n";
         }
@@ -712,6 +714,7 @@ void registrarPrestamo(
     const string titulosLibro[],
     const string autoresLibro[],
     int ejemplaresLibro[],
+    int prestamosPorLibro[],
     int cantidadLibros,
     const string carnesEstudiante[],
     const string nombresEstudiante[],
@@ -770,6 +773,7 @@ void registrarPrestamo(
                     codigosLibro[indiceLibro]
                 );
                 ejemplaresLibro[indiceLibro]--;
+                prestamosPorLibro[indiceLibro]++;
 
                 cout << "¡Préstamo registrado correctamente!\n";
             } else if (entradaDisponible()) {
@@ -875,6 +879,7 @@ int main() {
     int aniosPublicacion[MAX_REGISTROS];
     string categoriasLibro[MAX_REGISTROS];
     int ejemplaresLibro[MAX_REGISTROS];
+    int prestamosPorLibro[MAX_REGISTROS] = {0};
 
     string carnesEstudiante[MAX_REGISTROS];
     string nombresEstudiante[MAX_REGISTROS];
@@ -903,6 +908,7 @@ int main() {
                         aniosPublicacion,
                         categoriasLibro,
                         ejemplaresLibro,
+                        prestamosPorLibro,
                         cantidadLibros
                     );
                     break;
@@ -943,6 +949,7 @@ int main() {
                         titulosLibro,
                         autoresLibro,
                         ejemplaresLibro,
+                        prestamosPorLibro,
                         cantidadLibros,
                         carnesEstudiante,
                         nombresEstudiante,
