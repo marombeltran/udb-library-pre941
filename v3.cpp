@@ -388,6 +388,48 @@ void mostrarLibro(
          << "--------------------------------\n";
 }
 
+// Buscar un libro por código y mostrar su información.
+void buscarLibro(
+    const string codigosLibro[],
+    const string titulosLibro[],
+    const string autoresLibro[],
+    const int aniosPublicacion[],
+    const string categoriasLibro[],
+    const int ejemplaresLibro[],
+    int cantidadLibros
+) {
+    if (cantidadLibros == 0) {
+        cout << "No hay libros registrados.\n";
+    } else {
+        string codigoBuscado = leerCampoNoVacio(
+            "Ingrese el código del libro que desea buscar: ",
+            "El código"
+        );
+
+        if (entradaDisponible()) {
+            int posicion = buscarPosicion(codigosLibro, cantidadLibros, codigoBuscado);
+
+            if (posicion != -1) {
+                mostrarLibro(
+                    codigosLibro,
+                    titulosLibro,
+                    autoresLibro,
+                    aniosPublicacion,
+                    categoriasLibro,
+                    ejemplaresLibro,
+                    posicion
+                );
+
+                if (ejemplaresLibro[posicion] == 0) {
+                    cout << "No hay ejemplares disponibles para este libro.\n";
+                }
+            } else {
+                cout << "[Error]: no existe un libro con ese código.\n";
+            }
+        }
+    }
+}
+
 // Mostrar todos los libros o buscar un libro por código.
 void consultarLibros(
     const string codigosLibro[],
@@ -429,31 +471,17 @@ void consultarLibros(
                         }
                         break;
 
-                    case '2': {
-                        string codigoBuscado = leerCampoNoVacio(
-                            "Ingrese el código del libro que desea buscar: ",
-                            "El código"
+                    case '2':
+                        buscarLibro(
+                            codigosLibro,
+                            titulosLibro,
+                            autoresLibro,
+                            aniosPublicacion,
+                            categoriasLibro,
+                            ejemplaresLibro,
+                            cantidadLibros
                         );
-
-                        if (entradaDisponible()) {
-                            int posicion = buscarPosicion(codigosLibro, cantidadLibros, codigoBuscado);
-
-                            if (posicion != -1) {
-                                mostrarLibro(
-                                    codigosLibro,
-                                    titulosLibro,
-                                    autoresLibro,
-                                    aniosPublicacion,
-                                    categoriasLibro,
-                                    ejemplaresLibro,
-                                    posicion
-                                );
-                            } else {
-                                cout << "[Error]: no existe un libro con ese código.\n";
-                            }
-                        }
                         break;
-                    }
 
                     case '3':
                         break;
@@ -827,14 +855,15 @@ void mostrarMenu() {
     cout << "\n================================================================================\n"
          << "              SISTEMA DE GESTIÓN BIBLIOTECARIA\n"
          << "================================================================================\n"
-         << "1.  Registrar libros\n"
-         << "2.  Registrar estudiantes\n"
-         << "3.  Consultar libros\n"
-         << "4.  Consultar estudiantes\n"
-         << "5.  Prestar libro\n"
-         << "6.  Devolver libro\n"
-         << "7.  Ver préstamos activos\n"
-         << "8.  Salir\n"
+         << "1. Registrar libros\n"
+         << "2. Registrar estudiantes\n"
+         << "3. Consultar libros\n"
+         << "4. Consultar estudiantes\n"
+         << "5. Registrar préstamo\n"
+         << "6. Registrar devolución\n"
+         << "7. Buscar libro\n"
+         << "8. Mostrar reportes\n"
+         << "9. Salir\n"
          << "================================================================================\n";
 }
 
@@ -862,7 +891,7 @@ int main() {
     do {
         mostrarMenu();
 
-        opcion = obtenerOpcion(leerTexto("Seleccione una opción (1-8): "));
+        opcion = obtenerOpcion(leerTexto("Seleccione una opción (1-9): "));
 
         if (entradaDisponible()) {
             switch (opcion) {
@@ -943,31 +972,32 @@ int main() {
                     break;
 
                 case '7':
-                    consultarPrestamos(
+                    buscarLibro(
                         codigosLibro,
                         titulosLibro,
-                        cantidadLibros,
-                        carnesEstudiante,
-                        nombresEstudiante,
-                        apellidosEstudiante,
-                        cantidadEstudiantes,
-                        carnesPrestamo,
-                        codigosPrestamo,
-                        cantidadPrestamos
+                        autoresLibro,
+                        aniosPublicacion,
+                        categoriasLibro,
+                        ejemplaresLibro,
+                        cantidadLibros
                     );
                     break;
 
                 case '8':
+                    cout << "Los reportes se implementarán más adelante.\n";
+                    break;
+
+                case '9':
                     cout << "Programa finalizado correctamente.\n";
                     break;
 
                 default:
                     cout << "[Error]: elija una opción válida ingresando "
-                         << "un número del 1 al 8.\n";
+                         << "un número del 1 al 9.\n";
                     break;
             }
         }
-    } while (opcion != '8' && entradaDisponible());
+    } while (opcion != '9' && entradaDisponible());
 
     if (! entradaDisponible()) {
         cout << "\n\n[Fin de entrada]: el programa ha finalizado.\n";
