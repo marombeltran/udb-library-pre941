@@ -1,7 +1,16 @@
+#include <cerrno>
+#include <cstdio>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <string>
 #include <ctime>
+#include <utility>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
 
 using namespace std;
 
@@ -16,6 +25,8 @@ int obtenerAnioActual() {
 const int MAX_REGISTROS = 100;
 const int MAX_EJEMPLARES = 1000;
 const int ANIO_ACTUAL = obtenerAnioActual();
+const char ARCHIVO_DATOS[] = "biblioteca.txt";
+const char ENCABEZADO_DATOS[] = "BIBLIOTECA 1";
 
 // ============================================================
 // Lectura y validación de entradas
@@ -253,13 +264,63 @@ int buscarPrestamo(
     return posicion;
 }
 
+// Buscar una clave en la sección correspondiente del archivo de texto.
+// La posición coincide con el orden de los registros cargados al iniciar.
+int buscarEnArchivo(
+    char tipoBuscado,
+    int cantidad,
+    const string& claveBuscada,
+    const string& codigoBuscado = "",
+    istringstream* registroEncontrado = nullptr
+) {
+    if (cantidad == 0) {
+        return -1;
+    }
+
+    ifstream archivo(ARCHIVO_DATOS);
+    string linea;
+    if (! getline(archivo, linea) || linea != ENCABEZADO_DATOS) {
+        throw ios_base::failure("No se pudo leer biblioteca.txt.");
+    }
+
+    int posicion = 0;
+    while (posicion < cantidad && getline(archivo, linea)) {
+        istringstream registro(linea);
+        char tipo;
+        registro >> tipo;
+        if (registro && tipo == tipoBuscado) {
+            string clave;
+            string codigo;
+            registro >> quoted(clave);
+            if (tipo == 'P') {
+                registro >> quoted(codigo);
+            }
+            if (! registro) {
+                throw ios_base::failure("Hay un registro incompleto en biblioteca.txt.");
+            }
+            if (clave == claveBuscada && codigo == codigoBuscado) {
+                if (registroEncontrado != nullptr) {
+                    *registroEncontrado = std::move(registro);
+                }
+                return posicion;
+            }
+            posicion++;
+        }
+    }
+
+    if (archivo.bad() || posicion != cantidad) {
+        throw ios_base::failure("No se pudo completar la búsqueda en biblioteca.txt.");
+    }
+    return -1;
+}
+
 // ============================================================
 // Registro
 // ============================================================
 
 // Pedir un valor nuevo (código o carné) hasta que no esté repetido.
 string leerValorUnico(
-    const string valores[],
+    char tipoRegistro,
     int cantidad,
     const string& mensaje,
     const string& nombreCampo,
@@ -272,7 +333,7 @@ string leerValorUnico(
         valor = leerCampoNoVacio(mensaje, nombreCampo);
 
         if (entradaDisponible()) {
-            if (buscarPosicion(valores, cantidad, valor) != -1) {
+            if (buscarEnArchivo(tipoRegistro, cantidad, valor) != -1) {
                 cout << "[Error]: " << mensajeRepetido << '\n';
             } else {
                 valido = true;
@@ -302,7 +363,7 @@ void registrarLibro(
         cout << "\n=== REGISTRO DE NUEVO LIBRO ===\n";
 
         codigosLibro[posicion] = leerValorUnico(
-            codigosLibro,
+            'L',
             cantidadLibros,
             "Ingrese el código del libro: ",
             "El código",
@@ -329,7 +390,6 @@ void registrarLibro(
         if (entradaDisponible()) {
             prestamosPorLibro[posicion] = 0;
             cantidadLibros++;
-            cout << "\n¡Libro registrado correctamente!\n";
         }
     }
 }
@@ -349,7 +409,7 @@ void registrarEstudiante(
         cout << "\n=== REGISTRO DE NUEVO ESTUDIANTE ===\n";
 
         carnesEstudiante[posicion] = leerValorUnico(
-            carnesEstudiante,
+            'E',
             cantidadEstudiantes,
             "Ingrese el carné del estudiante: ",
             "El carné",
@@ -361,7 +421,6 @@ void registrarEstudiante(
         // Solo se confirma el registro si se completaron todos los datos.
         if (entradaDisponible()) {
             cantidadEstudiantes++;
-            cout << "\n¡Estudiante registrado correctamente!\n";
         }
     }
 }
@@ -372,34 +431,26 @@ void registrarEstudiante(
 
 // Mostrar la información de un libro específico.
 void mostrarLibro(
-    const string codigosLibro[],
-    const string titulosLibro[],
-    const string autoresLibro[],
-    const int aniosPublicacion[],
-    const string categoriasLibro[],
-    const int ejemplaresLibro[],
+    const string& codigo,
+    const string& titulo,
+    const string& autor,
+    int anio,
+    const string& categoria,
+    int ejemplares,
     int posicion
 ) {
     cout << "Libro número " << posicion + 1 << '\n'
-         << "Código: " << codigosLibro[posicion] << '\n'
-         << "Título: " << titulosLibro[posicion] << '\n'
-         << "Autor: " << autoresLibro[posicion] << '\n'
-         << "Año de publicación: " << aniosPublicacion[posicion] << '\n'
-         << "Categoría: " << categoriasLibro[posicion] << '\n'
-         << "Ejemplares disponibles: " << ejemplaresLibro[posicion] << '\n'
+         << "Código: " << codigo << '\n'
+         << "Título: " << titulo << '\n'
+         << "Autor: " << autor << '\n'
+         << "Año de publicación: " << anio << '\n'
+         << "Categoría: " << categoria << '\n'
+         << "Ejemplares disponibles: " << ejemplares << '\n'
          << "--------------------------------\n";
 }
 
 // Buscar un libro por código y mostrar su información.
-void buscarLibro(
-    const string codigosLibro[],
-    const string titulosLibro[],
-    const string autoresLibro[],
-    const int aniosPublicacion[],
-    const string categoriasLibro[],
-    const int ejemplaresLibro[],
-    int cantidadLibros
-) {
+void buscarLibro(int cantidadLibros) {
     if (cantidadLibros == 0) {
         cout << "No hay libros registrados.\n";
     } else {
@@ -409,20 +460,18 @@ void buscarLibro(
         );
 
         if (entradaDisponible()) {
-            int posicion = buscarPosicion(codigosLibro, cantidadLibros, codigoBuscado);
+            istringstream registro;
+            int posicion = buscarEnArchivo('L', cantidadLibros, codigoBuscado, "", &registro);
 
             if (posicion != -1) {
-                mostrarLibro(
-                    codigosLibro,
-                    titulosLibro,
-                    autoresLibro,
-                    aniosPublicacion,
-                    categoriasLibro,
-                    ejemplaresLibro,
-                    posicion
-                );
+                string titulo, autor, categoria;
+                int anio, ejemplares;
+                if (! (registro >> quoted(titulo) >> quoted(autor) >> anio >> quoted(categoria) >> ejemplares)) {
+                    throw ios_base::failure("Hay un libro incompleto en biblioteca.txt.");
+                }
+                mostrarLibro(codigoBuscado, titulo, autor, anio, categoria, ejemplares, posicion);
 
-                if (ejemplaresLibro[posicion] == 0) {
+                if (ejemplares == 0) {
                     cout << "No hay ejemplares disponibles para este libro.\n";
                 }
             } else {
@@ -462,27 +511,19 @@ void consultarLibros(
 
                         for (int i = 0; i < cantidadLibros; i++) {
                             mostrarLibro(
-                                codigosLibro,
-                                titulosLibro,
-                                autoresLibro,
-                                aniosPublicacion,
-                                categoriasLibro,
-                                ejemplaresLibro,
+                                codigosLibro[i],
+                                titulosLibro[i],
+                                autoresLibro[i],
+                                aniosPublicacion[i],
+                                categoriasLibro[i],
+                                ejemplaresLibro[i],
                                 i
                             );
                         }
                         break;
 
                     case '2':
-                        buscarLibro(
-                            codigosLibro,
-                            titulosLibro,
-                            autoresLibro,
-                            aniosPublicacion,
-                            categoriasLibro,
-                            ejemplaresLibro,
-                            cantidadLibros
-                        );
+                        buscarLibro(cantidadLibros);
                         break;
 
                     case '3':
@@ -499,15 +540,15 @@ void consultarLibros(
 
 // Mostrar la información de un estudiante específico.
 void mostrarEstudiante(
-    const string carnesEstudiante[],
-    const string nombresEstudiante[],
-    const string apellidosEstudiante[],
+    const string& carne,
+    const string& nombres,
+    const string& apellidos,
     int posicion
 ) {
     cout << "Estudiante número " << posicion + 1 << '\n'
-         << "Carné: " << carnesEstudiante[posicion] << '\n'
-         << "Nombres: " << nombresEstudiante[posicion] << '\n'
-         << "Apellidos: " << apellidosEstudiante[posicion] << '\n'
+         << "Carné: " << carne << '\n'
+         << "Nombres: " << nombres << '\n'
+         << "Apellidos: " << apellidos << '\n'
          << "-----------------------------------\n";
 }
 
@@ -538,9 +579,9 @@ void consultarEstudiantes(
 
                         for (int i = 0; i < cantidadEstudiantes; i++) {
                             mostrarEstudiante(
-                                carnesEstudiante,
-                                nombresEstudiante,
-                                apellidosEstudiante,
+                                carnesEstudiante[i],
+                                nombresEstudiante[i],
+                                apellidosEstudiante[i],
                                 i
                             );
                         }
@@ -553,15 +594,15 @@ void consultarEstudiantes(
                         );
 
                         if (entradaDisponible()) {
-                            int posicion = buscarPosicion(carnesEstudiante, cantidadEstudiantes, carneBuscado);
+                            istringstream registro;
+                            int posicion = buscarEnArchivo('E', cantidadEstudiantes, carneBuscado, "", &registro);
 
                             if (posicion != -1) {
-                                mostrarEstudiante(
-                                    carnesEstudiante,
-                                    nombresEstudiante,
-                                    apellidosEstudiante,
-                                    posicion
-                                );
+                                string nombres, apellidos;
+                                if (! (registro >> quoted(nombres) >> quoted(apellidos))) {
+                                    throw ios_base::failure("Hay un estudiante incompleto en biblioteca.txt.");
+                                }
+                                mostrarEstudiante(carneBuscado, nombres, apellidos, posicion);
                             } else {
                                 cout << "[Error]: no existe un estudiante con ese carné.\n";
                             }
@@ -621,7 +662,6 @@ void consultarPrestamos(
 // Pedir un carné, buscar al estudiante y mostrar su nombre.
 // Devolver su posición, o -1 si no existe o si terminó la entrada.
 int seleccionarEstudiante(
-    const string carnesEstudiante[],
     const string nombresEstudiante[],
     const string apellidosEstudiante[],
     int cantidadEstudiantes
@@ -634,7 +674,7 @@ int seleccionarEstudiante(
     );
 
     if (entradaDisponible()) {
-        posicion = buscarPosicion(carnesEstudiante, cantidadEstudiantes, carne);
+        posicion = buscarEnArchivo('E', cantidadEstudiantes, carne);
 
         if (posicion == -1) {
             cout << "[Error]: no existe un estudiante con ese carné.\n";
@@ -650,7 +690,6 @@ int seleccionarEstudiante(
 // Pedir un código, buscar el libro y mostrar su título y existencias.
 // Devolver su posición, o -1 si no existe o si terminó la entrada.
 int seleccionarLibro(
-    const string codigosLibro[],
     const string titulosLibro[],
     const string autoresLibro[],
     const int ejemplaresLibro[],
@@ -664,7 +703,7 @@ int seleccionarLibro(
     );
 
     if (entradaDisponible()) {
-        posicion = buscarPosicion(codigosLibro, cantidadLibros, codigo);
+        posicion = buscarEnArchivo('L', cantidadLibros, codigo);
 
         if (posicion == -1) {
             cout << "[Error]: no existe un libro con ese código.\n";
@@ -733,7 +772,6 @@ void registrarPrestamo(
     } else {
         int indiceLibro = -1;
         int indiceEstudiante = seleccionarEstudiante(
-            carnesEstudiante,
             nombresEstudiante,
             apellidosEstudiante,
             cantidadEstudiantes
@@ -741,7 +779,6 @@ void registrarPrestamo(
 
         if (indiceEstudiante != -1) {
             indiceLibro = seleccionarLibro(
-                codigosLibro,
                 titulosLibro,
                 autoresLibro,
                 ejemplaresLibro,
@@ -750,9 +787,8 @@ void registrarPrestamo(
         }
 
         if (indiceLibro != -1) {
-            int prestamoExistente = buscarPrestamo(
-                carnesPrestamo,
-                codigosPrestamo,
+            int prestamoExistente = buscarEnArchivo(
+                'P',
                 cantidadPrestamos,
                 carnesEstudiante[indiceEstudiante],
                 codigosLibro[indiceLibro]
@@ -776,8 +812,6 @@ void registrarPrestamo(
                 );
                 ejemplaresLibro[indiceLibro]--;
                 prestamosPorLibro[indiceLibro]++;
-
-                cout << "¡Préstamo registrado correctamente!\n";
             } else if (entradaDisponible()) {
                 cout << "Préstamo cancelado.\n";
             }
@@ -808,7 +842,6 @@ void devolverLibro(
     } else {
         int indiceLibro = -1;
         int indiceEstudiante = seleccionarEstudiante(
-            carnesEstudiante,
             nombresEstudiante,
             apellidosEstudiante,
             cantidadEstudiantes
@@ -816,7 +849,6 @@ void devolverLibro(
 
         if (indiceEstudiante != -1) {
             indiceLibro = seleccionarLibro(
-                codigosLibro,
                 titulosLibro,
                 autoresLibro,
                 ejemplaresLibro,
@@ -825,9 +857,8 @@ void devolverLibro(
         }
 
         if (indiceLibro != -1) {
-            int indicePrestamo = buscarPrestamo(
-                carnesPrestamo,
-                codigosPrestamo,
+            int indicePrestamo = buscarEnArchivo(
+                'P',
                 cantidadPrestamos,
                 carnesEstudiante[indiceEstudiante],
                 codigosLibro[indiceLibro]
@@ -843,8 +874,6 @@ void devolverLibro(
                     indicePrestamo
                 );
                 ejemplaresLibro[indiceLibro]++;
-
-                cout << "¡Libro devuelto correctamente!\n";
             } else if (entradaDisponible()) {
                 cout << "Devolución cancelada.\n";
             }
@@ -876,12 +905,12 @@ void reporteLibrosSinExistencias(
         for (int i = 0; i < cantidadLibros; i++) {
             if (ejemplaresLibro[i] == 0) {
                 mostrarLibro(
-                    codigosLibro,
-                    titulosLibro,
-                    autoresLibro,
-                    aniosPublicacion,
-                    categoriasLibro,
-                    ejemplaresLibro,
+                    codigosLibro[i],
+                    titulosLibro[i],
+                    autoresLibro[i],
+                    aniosPublicacion[i],
+                    categoriasLibro[i],
+                    ejemplaresLibro[i],
                     i
                 );
                 hayLibrosSinExistencias = true;
@@ -1099,6 +1128,163 @@ void mostrarReportes(
 }
 
 // ============================================================
+// Persistencia
+// ============================================================
+
+struct DatosBiblioteca {
+    string codigosLibro[MAX_REGISTROS];
+    string titulosLibro[MAX_REGISTROS];
+    string autoresLibro[MAX_REGISTROS];
+    int aniosPublicacion[MAX_REGISTROS];
+    string categoriasLibro[MAX_REGISTROS];
+    int ejemplaresLibro[MAX_REGISTROS];
+    unsigned long long prestamosPorLibro[MAX_REGISTROS];
+
+    string carnesEstudiante[MAX_REGISTROS];
+    string nombresEstudiante[MAX_REGISTROS];
+    string apellidosEstudiante[MAX_REGISTROS];
+
+    string carnesPrestamo[MAX_REGISTROS];
+    string codigosPrestamo[MAX_REGISTROS];
+
+    int cantidadLibros = 0;
+    int cantidadEstudiantes = 0;
+    int cantidadPrestamos = 0;
+};
+
+// Mantener un bloqueo separado del archivo reemplazado durante el guardado.
+class BloqueoBiblioteca {
+public:
+    BloqueoBiblioteca() : descriptor(open("biblioteca.txt.lock", O_CREAT | O_RDWR, 0600)) {}
+    BloqueoBiblioteca(const BloqueoBiblioteca&) = delete;
+    BloqueoBiblioteca& operator=(const BloqueoBiblioteca&) = delete;
+
+    ~BloqueoBiblioteca() {
+        if (descriptor != -1) {
+            close(descriptor);
+        }
+    }
+
+    bool adquirir() const {
+        return descriptor != -1 && flock(descriptor, LOCK_EX | LOCK_NB) == 0;
+    }
+
+private:
+    int descriptor;
+};
+
+// Cargar los registros en el orden de escritura y verificar sus referencias.
+bool cargarDatos(DatosBiblioteca& datos) {
+    errno = 0;
+    ifstream archivo(ARCHIVO_DATOS);
+    if (! archivo.is_open()) {
+        return errno == ENOENT;
+    }
+
+    string linea;
+    if (! getline(archivo, linea) || linea != ENCABEZADO_DATOS) {
+        return false;
+    }
+
+    int prestamosActivos[MAX_REGISTROS] = {};
+    while (getline(archivo, linea)) {
+        istringstream registro(linea);
+        char tipo = '\0';
+        registro >> tipo;
+
+        if (tipo == 'L' && datos.cantidadLibros < MAX_REGISTROS) {
+            int i = datos.cantidadLibros;
+            registro >> quoted(datos.codigosLibro[i]) >> quoted(datos.titulosLibro[i])
+                     >> quoted(datos.autoresLibro[i]) >> datos.aniosPublicacion[i]
+                     >> quoted(datos.categoriasLibro[i]) >> datos.ejemplaresLibro[i] >> ws;
+            if (registro.peek() == '-') {
+                return false;
+            }
+            registro >> datos.prestamosPorLibro[i];
+            if (! registro || datos.codigosLibro[i].empty() || datos.titulosLibro[i].empty() ||
+                datos.autoresLibro[i].empty() || datos.categoriasLibro[i].empty() ||
+                datos.aniosPublicacion[i] < 1 || datos.ejemplaresLibro[i] < 0 ||
+                datos.ejemplaresLibro[i] > MAX_EJEMPLARES ||
+                buscarPosicion(datos.codigosLibro, i, datos.codigosLibro[i]) != -1) {
+                return false;
+            }
+            datos.cantidadLibros++;
+        } else if (tipo == 'E' && datos.cantidadEstudiantes < MAX_REGISTROS) {
+            int i = datos.cantidadEstudiantes;
+            registro >> quoted(datos.carnesEstudiante[i]) >> quoted(datos.nombresEstudiante[i])
+                     >> quoted(datos.apellidosEstudiante[i]);
+            if (! registro || datos.carnesEstudiante[i].empty() ||
+                datos.nombresEstudiante[i].empty() || datos.apellidosEstudiante[i].empty() ||
+                buscarPosicion(datos.carnesEstudiante, i, datos.carnesEstudiante[i]) != -1) {
+                return false;
+            }
+            datos.cantidadEstudiantes++;
+        } else if (tipo == 'P' && datos.cantidadPrestamos < MAX_REGISTROS) {
+            int i = datos.cantidadPrestamos;
+            registro >> quoted(datos.carnesPrestamo[i]) >> quoted(datos.codigosPrestamo[i]);
+            if (! registro) {
+                return false;
+            }
+            int libro = buscarPosicion(datos.codigosLibro, datos.cantidadLibros, datos.codigosPrestamo[i]);
+            int estudiante = buscarPosicion(
+                datos.carnesEstudiante, datos.cantidadEstudiantes, datos.carnesPrestamo[i]
+            );
+            if (libro == -1 || estudiante == -1 ||
+                buscarPrestamo(datos.carnesPrestamo, datos.codigosPrestamo, i,
+                               datos.carnesPrestamo[i], datos.codigosPrestamo[i]) != -1) {
+                return false;
+            }
+            prestamosActivos[libro]++;
+            if (datos.ejemplaresLibro[libro] + prestamosActivos[libro] > MAX_EJEMPLARES ||
+                datos.prestamosPorLibro[libro] < static_cast<unsigned long long>(prestamosActivos[libro])) {
+                return false;
+            }
+            datos.cantidadPrestamos++;
+        } else {
+            return false;
+        }
+
+        registro >> ws;
+        if (! registro.eof()) {
+            return false;
+        }
+    }
+
+    return archivo.eof() && ! archivo.bad();
+}
+
+// Escribir el estado completo antes de reemplazar el archivo anterior.
+bool guardarDatos(const DatosBiblioteca& datos) {
+    const string temporal = string(ARCHIVO_DATOS) + ".tmp";
+    ofstream archivo(temporal);
+    if (! archivo) {
+        return false;
+    }
+
+    archivo << ENCABEZADO_DATOS << '\n';
+    for (int i = 0; i < datos.cantidadLibros; i++) {
+        archivo << "L " << quoted(datos.codigosLibro[i]) << ' ' << quoted(datos.titulosLibro[i])
+                << ' ' << quoted(datos.autoresLibro[i]) << ' ' << datos.aniosPublicacion[i]
+                << ' ' << quoted(datos.categoriasLibro[i]) << ' ' << datos.ejemplaresLibro[i]
+                << ' ' << datos.prestamosPorLibro[i] << '\n';
+    }
+    for (int i = 0; i < datos.cantidadEstudiantes; i++) {
+        archivo << "E " << quoted(datos.carnesEstudiante[i]) << ' ' << quoted(datos.nombresEstudiante[i])
+                << ' ' << quoted(datos.apellidosEstudiante[i]) << '\n';
+    }
+    for (int i = 0; i < datos.cantidadPrestamos; i++) {
+        archivo << "P " << quoted(datos.carnesPrestamo[i]) << ' ' << quoted(datos.codigosPrestamo[i]) << '\n';
+    }
+
+    archivo.close();
+    if (! archivo || rename(temporal.c_str(), ARCHIVO_DATOS) != 0) {
+        remove(temporal.c_str());
+        return false;
+    }
+    return true;
+}
+
+// ============================================================
 // Menú y programa principal
 // ============================================================
 
@@ -1120,141 +1306,144 @@ void mostrarMenu() {
 }
 
 // Sistema de biblioteca
-int main() {
-    string codigosLibro[MAX_REGISTROS];
-    string titulosLibro[MAX_REGISTROS];
-    string autoresLibro[MAX_REGISTROS];
-    int aniosPublicacion[MAX_REGISTROS];
-    string categoriasLibro[MAX_REGISTROS];
-    int ejemplaresLibro[MAX_REGISTROS];
-    unsigned long long prestamosPorLibro[MAX_REGISTROS] = {0};
+int main() try {
+    BloqueoBiblioteca bloqueo;
+    if (! bloqueo.adquirir()) {
+        cerr << "[Error]: no se pudo bloquear biblioteca.txt. "
+             << "Compruebe los permisos y cierre otras instancias.\n";
+        return 1;
+    }
 
-    string carnesEstudiante[MAX_REGISTROS];
-    string nombresEstudiante[MAX_REGISTROS];
-    string apellidosEstudiante[MAX_REGISTROS];
+    DatosBiblioteca datos;
+    if (! cargarDatos(datos)) {
+        cerr << "[Error]: no se pudo cargar biblioteca.txt. Compruebe su contenido y permisos.\n";
+        return 1;
+    }
 
-    string carnesPrestamo[MAX_REGISTROS];
-    string codigosPrestamo[MAX_REGISTROS];
-
-    int cantidadLibros = 0;
-    int cantidadEstudiantes = 0;
-    int cantidadPrestamos = 0;
     char opcion;
-
     do {
         mostrarMenu();
 
         opcion = obtenerOpcion(leerTexto("Seleccione una opción (1-9): "));
 
         if (entradaDisponible()) {
+            const int librosAntes = datos.cantidadLibros;
+            const int estudiantesAntes = datos.cantidadEstudiantes;
+            const int prestamosAntes = datos.cantidadPrestamos;
+            const char* confirmacion = nullptr;
+
             switch (opcion) {
                 case '1':
                     registrarLibro(
-                        codigosLibro,
-                        titulosLibro,
-                        autoresLibro,
-                        aniosPublicacion,
-                        categoriasLibro,
-                        ejemplaresLibro,
-                        prestamosPorLibro,
-                        cantidadLibros
+                        datos.codigosLibro,
+                        datos.titulosLibro,
+                        datos.autoresLibro,
+                        datos.aniosPublicacion,
+                        datos.categoriasLibro,
+                        datos.ejemplaresLibro,
+                        datos.prestamosPorLibro,
+                        datos.cantidadLibros
                     );
+                    if (datos.cantidadLibros > librosAntes) {
+                        confirmacion = "\n¡Libro registrado correctamente!\n";
+                    }
                     break;
 
                 case '2':
                     registrarEstudiante(
-                        carnesEstudiante,
-                        nombresEstudiante,
-                        apellidosEstudiante,
-                        cantidadEstudiantes
+                        datos.carnesEstudiante,
+                        datos.nombresEstudiante,
+                        datos.apellidosEstudiante,
+                        datos.cantidadEstudiantes
                     );
+                    if (datos.cantidadEstudiantes > estudiantesAntes) {
+                        confirmacion = "\n¡Estudiante registrado correctamente!\n";
+                    }
                     break;
 
                 case '3':
                     consultarLibros(
-                        codigosLibro,
-                        titulosLibro,
-                        autoresLibro,
-                        aniosPublicacion,
-                        categoriasLibro,
-                        ejemplaresLibro,
-                        cantidadLibros
+                        datos.codigosLibro,
+                        datos.titulosLibro,
+                        datos.autoresLibro,
+                        datos.aniosPublicacion,
+                        datos.categoriasLibro,
+                        datos.ejemplaresLibro,
+                        datos.cantidadLibros
                     );
                     break;
 
                 case '4':
                     consultarEstudiantes(
-                        carnesEstudiante,
-                        nombresEstudiante,
-                        apellidosEstudiante,
-                        cantidadEstudiantes
+                        datos.carnesEstudiante,
+                        datos.nombresEstudiante,
+                        datos.apellidosEstudiante,
+                        datos.cantidadEstudiantes
                     );
                     break;
 
                 case '5':
                     registrarPrestamo(
-                        codigosLibro,
-                        titulosLibro,
-                        autoresLibro,
-                        ejemplaresLibro,
-                        prestamosPorLibro,
-                        cantidadLibros,
-                        carnesEstudiante,
-                        nombresEstudiante,
-                        apellidosEstudiante,
-                        cantidadEstudiantes,
-                        carnesPrestamo,
-                        codigosPrestamo,
-                        cantidadPrestamos
+                        datos.codigosLibro,
+                        datos.titulosLibro,
+                        datos.autoresLibro,
+                        datos.ejemplaresLibro,
+                        datos.prestamosPorLibro,
+                        datos.cantidadLibros,
+                        datos.carnesEstudiante,
+                        datos.nombresEstudiante,
+                        datos.apellidosEstudiante,
+                        datos.cantidadEstudiantes,
+                        datos.carnesPrestamo,
+                        datos.codigosPrestamo,
+                        datos.cantidadPrestamos
                     );
+                    if (datos.cantidadPrestamos > prestamosAntes) {
+                        confirmacion = "¡Préstamo registrado correctamente!\n";
+                    }
                     break;
 
                 case '6':
                     devolverLibro(
-                        codigosLibro,
-                        titulosLibro,
-                        autoresLibro,
-                        ejemplaresLibro,
-                        cantidadLibros,
-                        carnesEstudiante,
-                        nombresEstudiante,
-                        apellidosEstudiante,
-                        cantidadEstudiantes,
-                        carnesPrestamo,
-                        codigosPrestamo,
-                        cantidadPrestamos
+                        datos.codigosLibro,
+                        datos.titulosLibro,
+                        datos.autoresLibro,
+                        datos.ejemplaresLibro,
+                        datos.cantidadLibros,
+                        datos.carnesEstudiante,
+                        datos.nombresEstudiante,
+                        datos.apellidosEstudiante,
+                        datos.cantidadEstudiantes,
+                        datos.carnesPrestamo,
+                        datos.codigosPrestamo,
+                        datos.cantidadPrestamos
                     );
+                    if (datos.cantidadPrestamos < prestamosAntes) {
+                        confirmacion = "¡Libro devuelto correctamente!\n";
+                    }
                     break;
 
                 case '7':
-                    buscarLibro(
-                        codigosLibro,
-                        titulosLibro,
-                        autoresLibro,
-                        aniosPublicacion,
-                        categoriasLibro,
-                        ejemplaresLibro,
-                        cantidadLibros
-                    );
+                    buscarLibro(datos.cantidadLibros);
                     break;
 
                 case '8':
                     mostrarReportes(
-                        codigosLibro,
-                        titulosLibro,
-                        autoresLibro,
-                        aniosPublicacion,
-                        categoriasLibro,
-                        ejemplaresLibro,
-                        prestamosPorLibro,
-                        cantidadLibros,
-                        carnesEstudiante,
-                        nombresEstudiante,
-                        apellidosEstudiante,
-                        cantidadEstudiantes,
-                        carnesPrestamo,
-                        codigosPrestamo,
-                        cantidadPrestamos
+                        datos.codigosLibro,
+                        datos.titulosLibro,
+                        datos.autoresLibro,
+                        datos.aniosPublicacion,
+                        datos.categoriasLibro,
+                        datos.ejemplaresLibro,
+                        datos.prestamosPorLibro,
+                        datos.cantidadLibros,
+                        datos.carnesEstudiante,
+                        datos.nombresEstudiante,
+                        datos.apellidosEstudiante,
+                        datos.cantidadEstudiantes,
+                        datos.carnesPrestamo,
+                        datos.codigosPrestamo,
+                        datos.cantidadPrestamos
                     );
                     break;
 
@@ -1267,6 +1456,14 @@ int main() {
                          << "un número del 1 al 9.\n";
                     break;
             }
+
+            if (confirmacion != nullptr) {
+                if (! guardarDatos(datos)) {
+                    cerr << "[Error]: no se pudo guardar el cambio en biblioteca.txt.\n";
+                    return 1;
+                }
+                cout << confirmacion;
+            }
         }
     } while (opcion != '9' && entradaDisponible());
 
@@ -1275,4 +1472,7 @@ int main() {
     }
 
     return 0;
+} catch (const ios_base::failure& error) {
+    cerr << "[Error]: " << error.what() << '\n';
+    return 1;
 }
